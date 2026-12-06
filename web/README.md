@@ -25,7 +25,8 @@ You can also deploy the `web/` directory to a static hosting provider. Keep the 
 
 1. Paste article text into the input area.
 2. Submit the article for analysis.
-3. Review the predicted label and confidence shown by the interface.
+3. Review the dataset-similarity label or the inconclusive result. The interface abstains below a 70% model score or when fewer than three distinct vocabulary terms match. These are conservative interface rules, not validated truth thresholds.
+4. Use the verification checklist to check primary and independent sources yourself. The app never fetches external evidence or sends the article anywhere.
 
 The app validates input length and displays an error if the model cannot be loaded. If you change the model export, rerun the exporter and verify the browser predictions against the matching Python pipeline.
 

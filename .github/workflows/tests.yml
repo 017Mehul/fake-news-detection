@@ -2,12 +2,21 @@ name: Python checks
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "portfolio-upgrades/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 jobs:
+  browser-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test web/tests/review.test.cjs
+
   tests:
     runs-on: ubuntu-latest
     strategy:

@@ -72,7 +72,7 @@ function predictInBrowser(text,model){
  for(const [index,value] of features)score+=value*model.coefficient[index];
  const fakeProbability=score>=0?1/(1+Math.exp(-score)):Math.exp(score)/(1+Math.exp(score));
  const prediction=score>0?"FAKE":"REAL";
- return {prediction,confidence:Math.max(fakeProbability,1-fakeProbability),fakeProbability,realProbability:1-fakeProbability};
+ return {prediction,confidence:Math.max(fakeProbability,1-fakeProbability),fakeProbability,realProbability:1-fakeProbability,matchedTerms:features.size};
 }
 function showResult(label, explanation, isError=false, confidence=null){
  resultEmpty.hidden=true;
@@ -89,7 +89,7 @@ function showResult(label, explanation, isError=false, confidence=null){
   confidenceNode.className="result-confidence";
   explanationNode.insertAdjacentElement("afterend",confidenceNode);
  }
- confidenceNode.textContent=confidence===null?"":"Model confidence: "+confidence+"%";
+ confidenceNode.textContent=confidence===null?"":"Uncalibrated model score: "+confidence+"%";
  resultContent.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 form.addEventListener("submit",async event=>{
@@ -107,9 +107,8 @@ form.addEventListener("submit",async event=>{
  try{
   const model=await loadBrowserModel();
   const result=predictInBrowser(text,model);
-  showResult(result.prediction==="FAKE"?"Likely Fake News":"Likely Real News",
-   "The trained Logistic Regression model classified this article as "+result.prediction+". Treat this as a model signal, not proof of truth.",
-   false,(result.confidence*100).toFixed(2));
+  const review=window.NewsReviewPolicy.review(result);
+  showResult(review.label,review.reason,false,review.score);
  }catch(error){
   showResult("Model unavailable",error.message+" See BROWSER_MODEL_SETUP.md for the browser-model setup.",true);
  }finally{

@@ -42,3 +42,7 @@ The exported browser model was checked against its matching Python pipeline on 1
 - Do not use the result as the sole basis for important decisions.
 
 See the repository's root [README](../README.md) for training, CLI prediction, tests, dataset setup, and project limitations.
+
+### Publisher-and-time benchmark
+
+Separately from the browser demo, `python benchmark_holdout.py --csv articles.csv --cutoff 2025-01-01 --holdout-publisher "Example Publisher"` benchmarks both models on later articles from publishers absent from training. Use labeled articles with `text`, canonical `publisher`, ISO `date`, and binary `label` columns. A publisher can be specified more than once. The benchmark drops exact normalized copies and conflicting labels, excludes rows that fit neither partition, and reports per-class metrics without overwriting artifacts. The existing browser export has not been retrained on such a dataset; the repo does not ship one. Near-duplicates and paraphrases remain a limitation.

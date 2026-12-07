@@ -17,3 +17,12 @@ test("clear scores are explicitly labeled as dataset similarity", () => {
   assert.match(review({prediction:"FAKE",confidence:.92,matchedTerms:7}).label,/dataset.*fake/);
   assert.equal(review({prediction:"FAKE",confidence:.92,matchedTerms:7}).score,"92.00");
 });
+test("exact shipped export loads with verified hash and abstains for unsupported text", async () => {
+  const {loadExport} = require("../score-export.cjs");
+  const {sha256, score} = await loadExport();
+  assert.match(sha256,/^[a-f0-9]{64}$/);
+  assert.equal(score(""),null);
+  assert.equal(score("constructorzzzz zzyyxxx qqqqqzzzz"),null);
+  assert.equal(score("a".repeat(5001)),null);
+  assert.ok([0,1,null].includes(score("Official records published election results.")));
+});

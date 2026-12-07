@@ -3,7 +3,7 @@
   const MIN_SCORE = 0.70;
   const MIN_MATCHED_TERMS = 3;
   function review(result) {
-    if (!Number.isFinite(result.confidence) || result.matchedTerms < MIN_MATCHED_TERMS ||
+    if (!Number.isFinite(result.confidence) || !Number.isInteger(result.matchedTerms) || result.matchedTerms < MIN_MATCHED_TERMS ||
         result.confidence < MIN_SCORE) {
       return { label: "Inconclusive", score: null,
         reason: "The article did not contain enough familiar text patterns, or the model score was too close to call." };

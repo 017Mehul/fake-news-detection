@@ -58,7 +58,7 @@ function predictInBrowser(text,model){
  const features=new Map();
  for(const [term,termCount] of counts){
   const index=model.vocabulary[term];
-  if(index===undefined)continue;
+  if(!Object.hasOwn(model.vocabulary,term))continue;
   const tf=model.sublinear_tf?1+Math.log(termCount):termCount;
   features.set(index,tf*model.idf[index]);
  }

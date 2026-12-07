@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test web/tests/review.test.cjs
+      - run: node --test web/tests/*.test.cjs
 
   tests:
     runs-on: ubuntu-latest

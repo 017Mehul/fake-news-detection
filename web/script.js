@@ -8,13 +8,20 @@ const nav=document.querySelector(".nav-links");
 const MODEL_URL="./model/model.json";
 const MAX_MODEL_BYTES=4*1024*1024;
 let browserModelPromise=null;
+let inputRevision=0;
+let pending=false;
 const examples={
  politics:"The election commission announced the final results after completing its verification process. Officials said the published figures are available for public review, and independent observers have been invited to examine the records.",
  technology:"Researchers have introduced a new battery prototype in a laboratory demonstration. The team says further testing, independent replication, and large-scale manufacturing studies are needed before commercial use can be assessed.",
  health:"A new health study reports an association between a lifestyle factor and a measured outcome. The authors caution that the results do not establish causation and recommend additional research before changing public health guidance.",
  entertainment:"The production studio has announced its upcoming release schedule. The dates and details were shared in an official statement, with further information expected through the studio's verified channels."
 };
-textarea.addEventListener("input",()=>{count.textContent=textarea.value.length+"/5000";});
+textarea.addEventListener("input",()=>{
+ inputRevision++;
+ count.textContent=textarea.value.length+"/5000";
+ resultEmpty.hidden=false;
+ resultContent.hidden=true;
+});
 document.querySelectorAll("[data-sample]").forEach(button=>button.addEventListener("click",()=>{
  textarea.value=examples[button.dataset.sample]||"";
  textarea.dispatchEvent(new Event("input"));
@@ -133,9 +140,12 @@ const submitControl=form.querySelector('button[type="submit"]');
 submitControl.disabled=false;
 form.addEventListener("submit",async event=>{
  event.preventDefault();
+ if(pending)return;
+ const revision=inputRevision;
  const text=textarea.value.trim();
  if(!text){textarea.focus();return;}
  if(text.length>5000){showResult("Article too long","Please keep the article under 5,000 characters.",true);return;}
+ pending=true;
  const submitButton=form.querySelector('button[type="submit"],button:not([type])');
  const originalText=submitButton?.textContent;
  if(submitButton){submitButton.disabled=true;submitButton.textContent="Analyzing…";}
@@ -143,14 +153,19 @@ form.addEventListener("submit",async event=>{
  resultContent.hidden=false;
  document.querySelector("#result-label").textContent="Loading model…";
  document.querySelector("#result-explanation").textContent="Loading the trained model into your browser. Article text stays on this device.";
+ document.querySelector("#result-confidence")?.replaceChildren();
+ resultContent.querySelector(".result-badge").classList.toggle("error",false);
  try{
   const model=await loadBrowserModel();
+  if(inputRevision!==revision || textarea.value.trim()!==text)return;
   const result=predictInBrowser(text,model);
   const review=window.NewsReviewPolicy.review(result);
   showResult(review.label,review.reason,false,review.score);
  }catch(error){
+  if(inputRevision!==revision || textarea.value.trim()!==text)return;
   showResult("Model unavailable","The local model could not be verified or loaded. Retry over HTTPS or localhost; your article was not uploaded.",true);
  }finally{
+  pending=false;
   if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText||"Check Article";}
  }
 });

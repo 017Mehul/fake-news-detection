@@ -8,10 +8,11 @@ const policy = require("../decision.js");
 const {createHash} = require("node:crypto");
 const config = readFileSync(path.join(__dirname,"../config.js"),"utf8");
 const expectedIntegrity = config.match(/sha256-[A-Za-z0-9+/]{43}=/)[0];
-function browser({firstOversized=false}={}) {
+function browser({firstOversized=false, firstDownload}={}) {
   const nodes = new Map();
   function get(key) {
     if(!nodes.has(key)) nodes.set(key,{hidden:true,textContent:"",events:{},
+      replaceChildren(){this.textContent="";},
       addEventListener(event,callback){this.events[event]=callback;},
       querySelector:get,querySelectorAll(){return [];},scrollIntoView(){},
       classList:{toggle(){},remove(){}}
@@ -28,6 +29,7 @@ function browser({firstOversized=false}={}) {
     document:{querySelector:get,querySelectorAll(){return [];}},
     async fetch(url,options) {
       downloads.push({url,...JSON.parse(JSON.stringify(options))});
+      if(downloads.length===1 && firstDownload)await firstDownload;
       const headers = firstOversized && downloads.length===1 ? {"content-length":"5000000"} : {};
       return new Response(JSON.stringify(model), {headers});
     }
@@ -77,4 +79,21 @@ test("shipped model matches integrity and CSP forbids outside connections and fo
   assert.match(html,/connect-src 'self'/);
   assert.match(html,/form-action 'none'/);
   assert.doesNotMatch(html,/<(?:script|link)[^>]+(?:src|href)="https?:/);
+});
+
+test("an edit during model download discards the obsolete result and allows a fresh submit", async () => {
+  let resume;
+  const firstDownload=new Promise(resolve=>{resume=resolve;});
+  const ui=browser({firstDownload});
+  const first=ui.submit("The official records are published.");
+  ui.get("#news-text").value="unfamiliar somenovel labels";
+  ui.get("#news-text").events.input();
+  await ui.submit("unfamiliar somenovel labels");
+  assert.equal(ui.get("#result-content").hidden,true);
+  resume();
+  await first;
+  assert.equal(ui.get("#result-content").hidden,true);
+  await ui.submit("unfamiliar somenovel labels");
+  assert.equal(ui.get("#result-label").textContent,"Inconclusive");
+  assert.equal(ui.downloads.length,1);
 });

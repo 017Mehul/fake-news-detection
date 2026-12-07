@@ -44,3 +44,20 @@ class HoldoutTests(unittest.TestCase):
         frame.loc[0, "date"] = "1/2/2025"
         with self.assertRaises(ValueError):
             strict_holdout(frame, "2026-01-01", ["held"])
+
+    def test_scores_exact_browser_export_without_exposing_article_text(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from benchmark_browser_export import score_holdout
+
+        if not shutil.which("node"):
+            self.skipTest("Node is needed for exact browser model evaluation.")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "fixture.csv"
+            self.sample().to_csv(source, index=False)
+            report = score_holdout(source, "2026-01-01", ["HELD"])
+        self.assertEqual(report["test_rows"], 4)
+        self.assertEqual(sum(map(lambda values: sum(values.values()), report["counts_by_dataset_label"].values())), 4)
+        self.assertRegex(report["browser_model_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotIn("official audit delta", repr(report))

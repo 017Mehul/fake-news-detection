@@ -2,7 +2,7 @@ name: Python checks
 
 on:
   push:
-    branches: [main, "fix/**", "portfolio-upgrades/**"]
+    branches: [main, "fix/**", "portfolio-upgrades/**", "production-readiness/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:

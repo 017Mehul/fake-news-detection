@@ -46,3 +46,18 @@ See the repository's root [README](../README.md) for training, CLI prediction, t
 ### Publisher-and-time benchmark
 
 Separately from the browser demo, `python benchmark_holdout.py --csv articles.csv --cutoff 2025-01-01 --holdout-publisher "Example Publisher"` benchmarks both models on later articles from publishers absent from training. Use labeled articles with `text`, canonical `publisher`, ISO `date`, and binary `label` columns. A publisher can be specified more than once. The benchmark drops exact normalized copies and conflicting labels, excludes rows that fit neither partition, and reports per-class metrics without overwriting artifacts. The existing browser export has not been retrained on such a dataset; the repo does not ship one. Near-duplicates and paraphrases remain a limitation.
+
+### Browser release and limits
+
+Host over HTTPS, or use localhost for development. The page carries a self-only
+content policy, uses no remote font or analytics requests, and cannot submit the
+native form. The JavaScript only fetches a same-origin, fixed-path model using
+its generated SHA-256 integrity value, without cookies or redirects. Treat both
+files in the same immutable deployment; run the browser tests to catch a stale
+artifact pair. The optional Python API is a separate product surface and the
+static page does not call it.
+
+The output is experimental dataset similarity, not a fact-check. No
+publisher/time benchmark with independent labels has yet established operating
+thresholds for this exact export. Keep the review checklist visible and do not
+market model scores as probabilities of truth.

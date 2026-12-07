@@ -5,7 +5,8 @@ const resultEmpty=document.querySelector("#result-empty");
 const resultContent=document.querySelector("#result-content");
 const menuToggle=document.querySelector(".menu-toggle");
 const nav=document.querySelector(".nav-links");
-const MODEL_URL=window.FAKE_NEWS_MODEL_URL||"./model/model.json";
+const MODEL_URL="./model/model.json";
+const MAX_MODEL_BYTES=4*1024*1024;
 let browserModelPromise=null;
 const examples={
  politics:"The election commission announced the final results after completing its verification process. Officials said the published figures are available for public review, and independent observers have been invited to examine the records.",
@@ -27,14 +28,50 @@ nav.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{
  nav.classList.remove("open");
  menuToggle.setAttribute("aria-expanded","false");
 }));
+async function readBoundedModel(response){
+ if(!response.ok || !response.body)throw new Error("Browser model download failed.");
+ const length=response.headers.get("content-length");
+ if(length!==null && Number(length)>MAX_MODEL_BYTES){
+  await response.body.cancel();
+  throw new Error("Browser model is bigger than the delivery limit.");
+ }
+ const reader=response.body.getReader();
+ const decoder=new TextDecoder("utf-8",{fatal:true});
+ let bytes=0;
+ let json="";
+ try {
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   bytes+=value.byteLength;
+   if(bytes>MAX_MODEL_BYTES)throw new Error("Browser model is bigger than the delivery limit.");
+   json+=decoder.decode(value,{stream:true});
+  }
+  return JSON.parse(json+decoder.decode());
+ } finally {
+  await reader.cancel().catch(()=>{});
+  reader.releaseLock();
+ }
+}
 function loadBrowserModel(){
  if(!browserModelPromise){
-  browserModelPromise=fetch(MODEL_URL).then(response=>{
-   if(!response.ok)throw new Error("Browser model file was not found. Generate web/model/model.json with python export_browser_model.py and commit it.");
-   return response.json();
-  }).then(model=>{
+  const integrity=window.NEWS_MODEL_INTEGRITY;
+  if(!/^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity||""))return Promise.reject(new Error("Browser model integrity metadata is missing."));
+  browserModelPromise=fetch(MODEL_URL,{
+   method:"GET",mode:"same-origin",credentials:"omit",redirect:"error",
+   referrerPolicy:"no-referrer",integrity,signal:AbortSignal.timeout(12000)
+  }).then(readBoundedModel).then(model=>{
    if(model.format_version!==1||model.model_type!=="tfidf_logistic_regression")throw new Error("Unsupported browser model format.");
-   if(!model.vocabulary||!Array.isArray(model.idf)||!Array.isArray(model.coefficient)||model.idf.length!==model.coefficient.length)throw new Error("Browser model is missing vocabulary or model weights.");
+   const {vocabulary,idf,coefficient,intercept,ngram_range,stop_words}=model;
+   if(!vocabulary || typeof vocabulary!=="object" || !Array.isArray(idf) || !Array.isArray(coefficient) ||
+      !idf.length || idf.length!==coefficient.length || !idf.every(Number.isFinite) ||
+      !coefficient.every(Number.isFinite) || !Number.isFinite(intercept) ||
+      !Object.values(vocabulary).every(i=>Number.isSafeInteger(i)&&i>=0&&i<idf.length) ||
+      !Array.isArray(ngram_range) || ngram_range.length!==2 ||
+      !ngram_range.every(v=>Number.isSafeInteger(v)&&v>=1&&v<=3) || ngram_range[1]<ngram_range[0] ||
+      (stop_words!==undefined&&(!Array.isArray(stop_words)||!stop_words.every(w=>typeof w==="string")))){
+    throw new Error("Browser model did not pass shape validation.");
+   }
    return model;
   }).catch(error=>{browserModelPromise=null;throw error;});
  }
@@ -92,6 +129,8 @@ function showResult(label, explanation, isError=false, confidence=null){
  confidenceNode.textContent=confidence===null?"":"Uncalibrated model score: "+confidence+"%";
  resultContent.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
+const submitControl=form.querySelector('button[type="submit"]');
+submitControl.disabled=false;
 form.addEventListener("submit",async event=>{
  event.preventDefault();
  const text=textarea.value.trim();
@@ -110,7 +149,7 @@ form.addEventListener("submit",async event=>{
   const review=window.NewsReviewPolicy.review(result);
   showResult(review.label,review.reason,false,review.score);
  }catch(error){
-  showResult("Model unavailable",error.message+" See BROWSER_MODEL_SETUP.md for the browser-model setup.",true);
+  showResult("Model unavailable","The local model could not be verified or loaded. Retry over HTTPS or localhost; your article was not uploaded.",true);
  }finally{
   if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText||"Check Article";}
  }

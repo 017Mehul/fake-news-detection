@@ -159,3 +159,23 @@ The FastAPI service in `app.py` is an optional separate deployment path; the cur
 ## License
 
 See [LICENSE](LICENSE).
+### Score the shipped browser artifact
+
+The retraining holdout above does not validate the checked-in browser model. To
+score that exact export and its abstention policy offline (Node 22 and the Python
+requirements above), provide a rights-cleared article CSV with `text,publisher,date,label`:
+`0` for dataset real and `1` for dataset fake. Include reference rows with known
+publisher/date provenance before the cutoff and later rows from unseen publishers.
+
+```sh
+python benchmark_browser_export.py --csv private/dated-news.csv --cutoff YYYY-MM-DD \
+  --holdout-publisher "Unseen publisher" --output evidence.json
+```
+
+The command verifies model integrity, calls the same browser scorer and review
+policy without a network request, and records hashes, classification counts
+and abstentions by truth label, and decision coverage. The report contains no
+article text; keep inputs private. Before citing a benchmark, independently
+verify publisher and near-duplicate exclusion against the **actual** training
+corpus used for that model; the supplied comparison rows alone do not prove
+that exclusion. Do not present scores as independent fact verification.
